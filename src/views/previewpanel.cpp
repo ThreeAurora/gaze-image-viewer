@@ -125,6 +125,9 @@ PreviewPanel::PreviewPanel(QWidget* parent) : QWidget(parent) {
     m_rawFullBtn = new QPushButton(gazeTr("加载原始 RAW"), this);
     m_rawFullBtn->setObjectName("pvRawBtn");
     m_rawFullBtn->setCursor(Qt::PointingHandCursor);
+    // 2026-12-05:悬浮钮是纯鼠标件,不吃键盘焦点 —— QPushButton 默认 StrongFocus,
+    // 点一下焦点就留在钮上,文件页的 S/Delete/方向键随即失灵(与下面进度条同因)
+    m_rawFullBtn->setFocusPolicy(Qt::NoFocus);
     connect(m_rawFullBtn, &QPushButton::clicked, this, [this]() { decodeRawAsync(); });
     m_rawFullBtn->hide();
 
@@ -135,6 +138,7 @@ PreviewPanel::PreviewPanel(QWidget* parent) : QWidget(parent) {
     m_cmykBtn->setObjectName("pvCmykBtn");   // 样式在应用级 QSS(#89 收敛)
     m_cmykBtn->setCursor(Qt::PointingHandCursor);
     m_cmykBtn->setCheckable(true);
+    m_cmykBtn->setFocusPolicy(Qt::NoFocus);   // 同上:点完 CMYK 再按 S 删除不该失灵
     m_cmykBtn->setToolTip(gazeTr(
         "CMYK 印刷图（未内嵌色彩配置）:默认按印刷标准转换,与缩略图/打印/系统照片一致。\n"
         "勾选=数值直接反演(通常偏亮),仅供对比,切文件自动复位。"));
@@ -190,6 +194,12 @@ PreviewPanel::PreviewPanel(QWidget* parent) : QWidget(parent) {
         b->setIconSize(QSize(16, 16));
         b->setFixedSize(w, 28);
         b->setToolTip(tip);
+        // 2026-12-05 用户反馈:点控制栏后 S 删除失灵。QPushButton 默认 StrongFocus,
+        // 点一下焦点就停在钮上;键盘事件只沿焦点的祖先链冒泡,送到不了兄弟文件页,
+        // FileGrid::keyPressEvent 里的 S/Delete/方向键整条链静默断掉(滚轮按光标
+        // 派发,所以"滚轮正常、S 失灵")。控制栏按钮纯鼠标件,键盘侧有空格/T,
+        // 与胶片条按钮同一条"点击不吃焦点"纪律。
+        b->setFocusPolicy(Qt::NoFocus);
         cl->addWidget(b);
     };
 
@@ -233,6 +243,15 @@ PreviewPanel::PreviewPanel(QWidget* parent) : QWidget(parent) {
     m_progress->setRange(0, 0);
     m_progress->setFixedHeight(16);
     m_progress->setMouseTracking(true);   // hover 移动即请求秒级缩略图
+    // 2026-12-05 用户反馈:点进度条后 S/Delete 失灵,必须点回文件列表才能删。
+    // 根因=QSlider 默认 StrongFocus,且 Qt 在鼠标按下**派发前**就按 focusPolicy
+    // 给控件发焦点(giveFocusAccordingToFocusPolicy,早于下面 installEventFilter
+    // 吃掉 press,所以过滤器挡不住)。焦点落到滑块后按键全送给它:方向键被当成
+    // 调进度吃掉,S/Delete 被忽略后只沿滑块→控制栏→面板→主窗冒泡,没有一处管,
+    // 文件页的 keyPressEvent 收不到。滚轮按光标派发,故"滚轮正常"。
+    // 本控件纯鼠标件(点击/拖动由 eventFilter 接管,setSliderDown 手动管),焦点
+    // 必须留给文件页(浏览器态)或面板自己(查看器态),与胶片条按钮同一纪律。
+    m_progress->setFocusPolicy(Qt::NoFocus);
     m_progress->installEventFilter(this);   // 播放条点击直接跳转
     // 同 m_btnPlay,拖动进度条的槽也移出 setupPlayer 以免重复注册。
     connect(m_progress, &QSlider::sliderMoved, this, [this](int pos) {

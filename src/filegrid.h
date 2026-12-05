@@ -96,6 +96,9 @@ public:
     void setShowSubFolders(bool on);
     bool showSubFolders() const { return m_showSubFolders; }
     void navigateSelection(int delta);
+    // 2026-12-05:主窗级 S/Delete 出口(焦点不在网格时也删)。排队执行 ——
+    // 确认框是嵌套事件循环,不能在按键派发栈里跑,与网格自己的 S 分支同一条纪律
+    void requestDeleteSelection();
     // #107 内联搜索条:Ctrl+F 落在文件列表上(不弹窗;输入即搜,Enter/Shift+Enter 翻页)
     void startFind();
     void selectIndex(int idx, bool scrollToVisible = true);  // 滚动联动时传 false 防反馈回路

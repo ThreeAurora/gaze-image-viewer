@@ -452,6 +452,21 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
                 default: m_preview->togglePlayPause(); return true;
                 }
             }
+            // 2026-12-05 用户令:文本预览框里 S/Delete 必须能删。只读 QTextEdit/
+            // QPlainTextEdit 不是输入手段(只读态对字母/Delete 直接 ignore,事件
+            // 冒泡到面板再到主窗,沿路没有一处管删除);焦点在文件页时仍走
+            // FileGrid::keyPressEvent 原路,这里只补"焦点不在文件页"的缺口。
+            // 查看器/G 全屏不接:那里没有可操作的网格选中(维持原有 S 语义)。
+            const bool inFileGrid = tgt && m_fileGrid
+                && (tgt == m_fileGrid || m_fileGrid->isAncestorOf(tgt));
+            if (!m_viewerMode && !m_fullView && !inFileGrid
+                && (ke->key() == Qt::Key_S || ke->key() == Qt::Key_Delete)
+                && (ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier
+                                       | Qt::MetaModifier)) == 0
+                && (!forText || readOnlyTextView(tgt))) {
+                deleteFocused();
+                return true;
+            }
             // Ctrl+F = 内联搜索条(#107):焦点在地址栏/树/网格上都发起;文本框里
             // 也不例外(这是命令不是打字)。查看器形态下文件列表是藏着的,不接。
             if (!m_viewerMode && (ke->modifiers() & Qt::ControlModifier)

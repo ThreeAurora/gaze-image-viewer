@@ -738,6 +738,13 @@ void FileGrid::applyColorLabelToSelection(int color) {
     refreshView();
 }
 
+// 2026-12-05:主窗级 S/Delete 的统一出口(焦点在文本预览/工具条等非网格处也删)。
+// 排队到下一拍执行 —— 确认框是嵌套事件循环,不能在按键派发栈里跑;网格自己的
+// S/Delete 分支也走这里,排队纪律只有一份。
+void FileGrid::requestDeleteSelection() {
+    QTimer::singleShot(0, this, [this]() { deleteSelection(); });
+}
+
 // ═══════════════════════════════════════════
 // 键盘事件
 // ═══════════════════════════════════════════
@@ -788,12 +795,12 @@ void FileGrid::keyPressEvent(QKeyEvent* event) {
         if (ud == 1) pageScroll(verticalScrollBar(), 1); else navigateSelection(1);
     } else if (key == Qt::Key_Delete) {
         // Delete 键此前全应用无绑定:网格删除只认 S。排队执行同上(嵌套事件循环)
-        QTimer::singleShot(0, this, [this]() { deleteSelection(); });
+        requestDeleteSelection();
     } else if (bare && key == Qt::Key_S) {
         // 排队执行:确认框是嵌套事件循环,不要在按键派发栈里跑它。
         // 注:这不是那次闪退的根因(根因在 main.cpp 的对话框过滤器,
         // 它在 QMessageBox 构造期就调了 button()),此处只作防御。
-        QTimer::singleShot(0, this, [this]() { deleteSelection(); });
+        requestDeleteSelection();
     } else if (bare && key == Qt::Key_X) {
         QTimer::singleShot(0, this, [this]() { newFolder(); });
     } else {

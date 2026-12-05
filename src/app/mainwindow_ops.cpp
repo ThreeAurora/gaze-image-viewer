@@ -164,6 +164,29 @@ void MainWindow::renameFocused() {
     renameCurrent();
 }
 
+// 2026-12-05 用户令:S/Delete = 删除选中,焦点不在文件页时也要生效。
+// 旧写法只长在 FileGrid::keyPressEvent 里,点一下文本预览(焦点进只读 QTextEdit)
+// 这条链就断了 —— 实测(探针 probe_text)只读文本框对 S/Delete 是 ignore、事件
+// 冒泡到面板再到主窗,但沿路没有一处管删除。这里补一条主窗口级出口,按"焦点
+// 落在谁家里"路由,与 renameFocused 同一条纪律:
+//   · 弹窗:让路(对话框有自己的键位);
+//   · 文件页自身:让路,仍走 FileGrid::keyPressEvent 原路(排队口径不变,见
+//     mainwindow_keys.cpp 的调用条件);
+//   · 文件树:不动作 —— 树和网格是两套选中,不能拿网格的残留选区替树删;
+//   · 真正在输入的控件(地址栏/就地改名/内联搜索/下拉/微调框):让路,字母是正文;
+//   · 只读文本预览:放行 —— 字母不是输入手段,只剩 Ctrl+C/Ctrl+A 与滚动归它。
+// 确认框是嵌套事件循环:照 FileGrid 的既有做法排队到下一拍,不在按键派发栈里跑。
+void MainWindow::deleteFocused() {
+    if (!m_fileGrid) return;
+    QWidget* f = QApplication::focusWidget();
+    if (!f) return;
+    if (insideDialog(f)) return;
+    if (f == m_fileGrid || m_fileGrid->isAncestorOf(f)) return;   // 网格自己那条路
+    if (m_folderTree && m_folderTree->isAncestorOf(f)) return;    // 树的删除是另一套选中
+    if (textInputWidget(f) && !readOnlyTextView(f)) return;
+    m_fileGrid->requestDeleteSelection();
+}
+
 // ── #214:shelldelete/clipboardops 在动文件前经元对象叫到这里,转调预览面板放句柄
 void MainWindow::releaseFileLocks(const QStringList& paths) {
     if (m_preview) m_preview->releaseFileLocks(paths);

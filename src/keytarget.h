@@ -33,6 +33,15 @@ inline bool activationKeyWidget(const QObject* o) {
         || qobject_cast<const QAbstractSlider*>(o);
 }
 
+// 只读文本视图不是"输入手段":只读 QTextEdit/QPlainTextEdit 里字母与 Delete
+// 没有打字本职(实测只读态直接 ignore,事件冒泡到父控件),归它的只有
+// Ctrl+C/Ctrl+A 与方向键/翻页。S/Delete 这类文件操作键应放行(2026-12-05 用户令)。
+inline bool readOnlyTextView(const QObject* o) {
+    if (const auto* te = qobject_cast<const QTextEdit*>(o)) return te->isReadOnly();
+    if (const auto* pe = qobject_cast<const QPlainTextEdit*>(o)) return pe->isReadOnly();
+    return false;
+}
+
 // 收件人自身或某个祖先是对话框 → 整个对话框的键盘归它自己
 inline bool insideDialog(const QObject* o) {
     for (const QWidget* w = qobject_cast<const QWidget*>(o); w; w = w->parentWidget())
